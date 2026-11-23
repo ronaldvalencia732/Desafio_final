@@ -8,6 +8,7 @@
 #include <QKeyEvent>
 #include <QTimer>
 #include <QList>
+#include <QSet>
 #include <QColor>
 #include "jugador.h"
 #include "balon.h"
@@ -27,6 +28,7 @@ public:
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
+    void keyReleaseEvent(QKeyEvent *event) override;
 
 private slots:
     void cicloDeJuego();
@@ -38,9 +40,12 @@ private:
     QGraphicsView *view;
 
     nivel *gestorNivel;
-    jugador *jugadorPrincipal;
+    QList<jugador*> equipoNacional;
+    jugador *jugadorControlado;
     balon *pelota;
     QList<rival*> listaRivales;
+
+    QSet<int> teclasPresionadas;
 
     QGraphicsTextItem *textoFase;
     QGraphicsTextItem *textoMarcador;
@@ -59,8 +64,12 @@ private:
     float ultimaDirY;
 
     void iniciarNivel(int numero);
+    void configurarEquipoNacional(int numeroNivel);
+    void cambiarJugadorControlado(jugador *nuevoJugador);
     void limpiarRivales();
+    void limpiarEquipo();
     void verificarContactoBalon();
+    void procesarMovimientoJugador();
     void actualizarHUD();
     void mostrarMensajeCentrado(const QString &mensaje, const QColor &color);
 };

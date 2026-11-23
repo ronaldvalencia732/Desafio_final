@@ -8,7 +8,7 @@ void nivel::cargarNivel(int num) {
     numeroNivel = num;
 
     if (numeroNivel == 1) {
-        // Cuartos de Final Libertadores 2016: Nacional 3 - 1 Rosario Central
+        // Nivel 1: 3 jugadores nuestros, 1 defensa rival y 1 portero lentos
         nombreFase = "NIVEL 1: CUARTOS DE FINAL (3-1)";
         rivalNombre = "ROSARIO";
         golesObjetivo = 3;
@@ -18,7 +18,7 @@ void nivel::cargarNivel(int num) {
         rutaFondo = ":/spritesJuego/cancha.jpeg";
     }
     else if (numeroNivel == 2) {
-        // Semifinal Libertadores 2016: Nacional 2 - 1 Sao Paulo
+        // Nivel 2: 2 jugadores nuestros, 2 defensas rivales y 1 portero moderados
         nombreFase = "NIVEL 2: SEMIFINAL (2-1)";
         rivalNombre = "SAO PAULO";
         golesObjetivo = 2;
@@ -28,12 +28,12 @@ void nivel::cargarNivel(int num) {
         rutaFondo = ":/spritesJuego/cancha.jpeg";
     }
     else {
-        // Gran Final Libertadores 2016: Nacional 1 - 0 Ind. del Valle
+        // Nivel 3: 1 jugador nuestro solo, 2 defensas rivales y 1 portero veloces
         nombreFase = "NIVEL 3: GRAN FINAL (1-0)";
         rivalNombre = "IND. VALLE";
         golesObjetivo = 1;
         tiempoLimite = 60;
-        cantidadDefensores = 3;
+        cantidadDefensores = 2;
         multiplicadorVelocidadRival = 2.3f;
         rutaFondo = ":/spritesJuego/fondo_nivel1.jpeg";
     }

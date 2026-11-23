@@ -11,6 +11,7 @@ MainWindow::MainWindow(QWidget *parent)
     ultimaDirX = 1.0f;
     ultimaDirY = 0.0f;
     juegoPausado = false;
+    jugadorControlado = nullptr;
 
     scene = new QGraphicsScene(this);
     scene->setSceneRect(0, 0, 800, 600);
@@ -22,13 +23,10 @@ MainWindow::MainWindow(QWidget *parent)
     view->setFocus();
     setFixedSize(800, 600);
 
-    // Instanciar gestor de niveles, balón y jugador
+    // Instanciar gestor de niveles y balón
     gestorNivel = new nivel(this);
     pelota = new balon();
     scene->addItem(pelota);
-
-    jugadorPrincipal = new jugador("Macnelly");
-    scene->addItem(jugadorPrincipal);
 
     // Configurar textos del HUD
     textoFase = new QGraphicsTextItem();
@@ -51,10 +49,10 @@ MainWindow::MainWindow(QWidget *parent)
 
     textoMensajeCentral = new QGraphicsTextItem();
     textoMensajeCentral->setFont(QFont("Arial", 16, QFont::Bold));
-    textoMensajeCentral->setZValue(10); // Siempre encima de todo
+    textoMensajeCentral->setZValue(10);
     scene->addItem(textoMensajeCentral);
 
-    // Timers de física/goles y reloj de partido
+    // Timers de física/movimiento (50 FPS) y reloj de partido
     timerJuego = new QTimer(this);
     connect(timerJuego, &QTimer::timeout, this, &MainWindow::cicloDeJuego);
     timerJuego->start(20);
@@ -63,7 +61,6 @@ MainWindow::MainWindow(QWidget *parent)
     connect(timerReloj, &QTimer::timeout, this, &MainWindow::actualizarReloj);
     timerReloj->start(1000);
 
-    // Arrancar en el Nivel 1
     iniciarNivel(1);
 }
 
@@ -75,7 +72,6 @@ void MainWindow::mostrarMensajeCentrado(const QString &mensaje, const QColor &co
     textoMensajeCentral->setDefaultTextColor(color);
     textoMensajeCentral->setPlainText(mensaje);
 
-    // Calcular el centro exacto en pantalla (800x600) según el ancho real del texto
     qreal anchoTexto = textoMensajeCentral->boundingRect().width();
     qreal altoTexto = textoMensajeCentral->boundingRect().height();
     textoMensajeCentral->setPos((800.0 - anchoTexto) / 2.0, (600.0 - altoTexto) / 2.0);
@@ -89,6 +85,47 @@ void MainWindow::limpiarRivales() {
     listaRivales.clear();
 }
 
+void MainWindow::limpiarEquipo() {
+    for (jugador *j : equipoNacional) {
+        scene->removeItem(j);
+        delete j;
+    }
+    equipoNacional.clear();
+    jugadorControlado = nullptr;
+}
+
+void MainWindow::cambiarJugadorControlado(jugador *nuevoJugador) {
+    if (nuevoJugador == nullptr || nuevoJugador == jugadorControlado) return;
+
+    for (jugador *j : equipoNacional) {
+        j->setControlado(j == nuevoJugador);
+    }
+    jugadorControlado = nuevoJugador;
+}
+
+void MainWindow::configurarEquipoNacional(int numeroNivel) {
+    limpiarEquipo();
+
+    // En el Nivel 1 tenemos 3 jugadores verdolagas disponibles para jugar y hacer pases
+    jugador *macnelly = new jugador("Macnelly", 250, 280);
+    equipoNacional << macnelly;
+
+    if (numeroNivel == 1) {
+        jugador *berrio = new jugador("Berrio", 430, 140);
+        jugador *borja = new jugador("Borja", 440, 420);
+        equipoNacional << berrio << borja;
+    } else if (numeroNivel == 2) {
+        jugador *borja = new jugador("Borja", 430, 170);
+        equipoNacional << borja;
+    }
+
+    for (jugador *j : equipoNacional) {
+        scene->addItem(j);
+    }
+
+    cambiarJugadorControlado(macnelly);
+}
+
 void MainWindow::iniciarNivel(int numero) {
     gestorNivel->cargarNivel(numero);
 
@@ -96,19 +133,17 @@ void MainWindow::iniciarNivel(int numero) {
     golesRival = 0;
     segundosRestantes = gestorNivel->getTiempoLimite();
     juegoPausado = false;
+    teclasPresionadas.clear();
     textoMensajeCentral->setPlainText("");
 
-    // Cargar fondo del nivel
     QPixmap fondo(gestorNivel->getRutaFondo());
     if (!fondo.isNull()) {
         scene->setBackgroundBrush(fondo.scaled(800, 600, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
     }
 
-    // Reiniciar posiciones de balón y jugador
     pelota->reiniciarPosicion(400, 300);
-    jugadorPrincipal->setPos(250, 280);
+    configurarEquipoNacional(numero);
 
-    // Crear rivales según dificultad del nivel
     limpiarRivales();
     float mult = gestorNivel->getMultiplicadorVelocidad();
 
@@ -164,18 +199,65 @@ void MainWindow::actualizarReloj() {
     }
 }
 
+void MainWindow::procesarMovimientoJugador() {
+    if (jugadorControlado == nullptr) return;
+
+    float dx = 0.0f;
+    float dy = 0.0f;
+
+    if (teclasPresionadas.contains(Qt::Key_W) || teclasPresionadas.contains(Qt::Key_Up)) {
+        dy -= 1.0f;
+    }
+    if (teclasPresionadas.contains(Qt::Key_S) || teclasPresionadas.contains(Qt::Key_Down)) {
+        dy += 1.0f;
+    }
+    if (teclasPresionadas.contains(Qt::Key_A) || teclasPresionadas.contains(Qt::Key_Left)) {
+        dx -= 1.0f;
+    }
+    if (teclasPresionadas.contains(Qt::Key_D) || teclasPresionadas.contains(Qt::Key_Right)) {
+        dx += 1.0f;
+    }
+
+    if (dx != 0.0f || dy != 0.0f) {
+        // Normalizar dirección para que los pases y disparos en diagonal sean exactos
+        float mag = std::sqrt(dx * dx + dy * dy);
+        ultimaDirX = dx / mag;
+        ultimaDirY = dy / mag;
+
+        jugadorControlado->mover(dx, dy);
+        verificarContactoBalon();
+    } else {
+        jugadorControlado->mover(0, 0);
+    }
+}
+
 void MainWindow::cicloDeJuego() {
     if (juegoPausado) return;
+
+    // 1. Mover al jugador controlado (soporta diagonales como W+D)
+    procesarMovimientoJugador();
+
+    // 2. Mover suavemente a los compañeros que no tienen el control y detectar recepción de pase
+    for (jugador *j : equipoNacional) {
+        if (j != jugadorControlado) {
+            j->moverAutonomo();
+
+            // Si el balón toca a un compañero, este recibe el pase y toma el control
+            if (j->collidesWithItem(pelota)) {
+                cambiarJugadorControlado(j);
+                pelota->patear(ultimaDirX * 2.0f, ultimaDirY * 2.0f); // Controla el balón suavemente
+            }
+        }
+    }
 
     float bx = pelota->getPosX();
     float by = pelota->getPosY();
 
-    // 1. Verificar GOL a favor en arco derecho
+    // 3. Verificar GOL a favor en arco derecho
     if (bx >= 740 && by >= 235 && by <= 365) {
         golesNacional++;
         actualizarHUD();
 
-        // Verificar si alcanzó el objetivo de goles del nivel
         if (golesNacional >= gestorNivel->getGolesObjetivo()) {
             if (gestorNivel->getNumeroNivel() < 3) {
                 iniciarNivel(gestorNivel->getNumeroNivel() + 1);
@@ -190,7 +272,7 @@ void MainWindow::cicloDeJuego() {
         return;
     }
 
-    // 2. Verificar GOL en contra en arco izquierdo
+    // 4. Verificar GOL en contra en arco izquierdo
     if (bx <= 42 && by >= 235 && by <= 365) {
         golesRival++;
         actualizarHUD();
@@ -198,7 +280,7 @@ void MainWindow::cicloDeJuego() {
         return;
     }
 
-    // 3. Intercepción / despeje de los rivales
+    // 5. Intercepción / despeje de los rivales
     for (rival *r : listaRivales) {
         if (pelota->collidesWithItem(r)) {
             float despejeY = (by < r->y() + 20) ? -4.5f : 4.5f;
@@ -209,13 +291,14 @@ void MainWindow::cicloDeJuego() {
 }
 
 void MainWindow::verificarContactoBalon() {
-    if (jugadorPrincipal->collidesWithItem(pelota)) {
-        pelota->patear(ultimaDirX * 4.5f, ultimaDirY * 4.5f);
+    if (jugadorControlado != nullptr && jugadorControlado->collidesWithItem(pelota)) {
+        pelota->patear(ultimaDirX * 4.2f, ultimaDirY * 4.2f);
     }
 }
 
 void MainWindow::keyPressEvent(QKeyEvent *event) {
-    // Permitir reiniciar nivel o torneo con tecla R
+    if (event->isAutoRepeat()) return;
+
     if (event->key() == Qt::Key_R) {
         if (gestorNivel->getNumeroNivel() == 3 && golesNacional >= gestorNivel->getGolesObjetivo()) {
             iniciarNivel(1);
@@ -225,51 +308,35 @@ void MainWindow::keyPressEvent(QKeyEvent *event) {
         return;
     }
 
-    if (juegoPausado || jugadorPrincipal == nullptr || pelota == nullptr) return;
+    teclasPresionadas.insert(event->key());
 
-    switch (event->key()) {
-    case Qt::Key_W:
-    case Qt::Key_Up:
-        ultimaDirX = 0; ultimaDirY = -1;
-        jugadorPrincipal->mover(0, -1);
-        verificarContactoBalon();
-        break;
-    case Qt::Key_S:
-    case Qt::Key_Down:
-        ultimaDirX = 0; ultimaDirY = 1;
-        jugadorPrincipal->mover(0, 1);
-        verificarContactoBalon();
-        break;
-    case Qt::Key_A:
-    case Qt::Key_Left:
-        ultimaDirX = -1; ultimaDirY = 0;
-        jugadorPrincipal->mover(-1, 0);
-        verificarContactoBalon();
-        break;
-    case Qt::Key_D:
-    case Qt::Key_Right:
-        ultimaDirX = 1; ultimaDirY = 0;
-        jugadorPrincipal->mover(1, 0);
-        verificarContactoBalon();
-        break;
-    case Qt::Key_Space: {
-        float dx = pelota->x() - (jugadorPrincipal->x() + 20);
-        float dy = pelota->y() - (jugadorPrincipal->y() + 25);
-        float distancia = std::sqrt(dx * dx + dy * dy);
+    if (juegoPausado || jugadorControlado == nullptr || pelota == nullptr) return;
 
-        if (distancia < 55.0f) {
-            pelota->patear(ultimaDirX * 15.0f, ultimaDirY * 15.0f);
+    float dx = pelota->x() - (jugadorControlado->x() + 20);
+    float dy = pelota->y() - (jugadorControlado->y() + 25);
+    float distancia = std::sqrt(dx * dx + dy * dy);
+
+    // Tecla F: Pase rápido en la dirección actual (incluyendo diagonales)
+    if (event->key() == Qt::Key_F) {
+        if (distancia < 65.0f) {
+            pelota->patear(ultimaDirX * 11.5f, ultimaDirY * 11.5f);
         }
-        break;
     }
-    case Qt::Key_1:
-        jugadorPrincipal->activarHabilidadEspecial("Veloz");
-        break;
-    case Qt::Key_2:
-        jugadorPrincipal->activarHabilidadEspecial("Arriesgado");
-        break;
-    default:
-        QMainWindow::keyPressEvent(event);
-        break;
+    // Barra Espaciadora: Remate potente al arco
+    else if (event->key() == Qt::Key_Space) {
+        if (distancia < 65.0f) {
+            pelota->patear(ultimaDirX * 15.5f, ultimaDirY * 15.5f);
+        }
     }
+    else if (event->key() == Qt::Key_1) {
+        jugadorControlado->activarHabilidadEspecial("Veloz");
+    }
+    else if (event->key() == Qt::Key_2) {
+        jugadorControlado->activarHabilidadEspecial("Arriesgado");
+    }
+}
+
+void MainWindow::keyReleaseEvent(QKeyEvent *event) {
+    if (event->isAutoRepeat()) return;
+    teclasPresionadas.remove(event->key());
 }
