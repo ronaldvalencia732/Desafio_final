@@ -3,33 +3,53 @@
 
 #include <QObject>
 #include <QGraphicsPixmapItem>
-#include <QTimer>
 #include <QString>
+#include "entidadjuego.h"
 
-class rival : public QObject, public QGraphicsPixmapItem {
+class rival : public QObject, public QGraphicsPixmapItem, public EntidadJuego {
     Q_OBJECT
 
 private:
-    QString rol; // "Arquero" o "Defensor"
-    float posX;
-    float posY;
-    float velocidadY;
+    QString rol;
     float limiteSuperior;
     float limiteInferior;
+    float centroGuardiaY;
+
+    // Parámetros tácticos configurables según dificultad (F1/F2/F3)
+    float rangoVision;
+    float factorReaccion;
+
+    // 1. Percepción
+    float balonPercibidoX;
+    float balonPercibidoY;
+    float balonVelX;
+    float balonVelY;
+
+    // 2. Razonamiento
+    float objetivoY;
+    int accionDecidida;
+
+    // 4. Memoria de Aprendizaje
+    int golesRecibidosArriba;
+    int golesRecibidosAbajo;
 
     QPixmap spriteSheet;
     int currentFrame;
-    QTimer *timerIA;
 
     void recortarSprite(int row, int col);
 
 public:
     rival(QString tipoRol, float x, float y, float limSup, float limInf, QGraphicsItem *parent = nullptr);
 
-    void setMultiplicadorVelocidad(float factor) { velocidadY *= factor; }
+    void actualizar(float factorExterno = 1.0f) override;
+    void setMultiplicadorVelocidad(float factor) { velocidadBase *= factor; }
+    void configurarTacticaAgente(float vision, float reaccion);
 
-public slots:
-    void moverAutomatico();
+    void percibir(float bx, float by, float bvx, float bvy);
+    void razonar();
+    void actuar();
+    void aprender(float yGol);
+    void cicloAgente(float bx, float by, float bvx, float bvy);
 };
 
 #endif // RIVAL_H

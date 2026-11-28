@@ -10,6 +10,7 @@
 #include <QList>
 #include <QSet>
 #include <QColor>
+#include <QSoundEffect>
 #include "jugador.h"
 #include "balon.h"
 #include "rival.h"
@@ -50,7 +51,14 @@ private:
     QGraphicsTextItem *textoFase;
     QGraphicsTextItem *textoMarcador;
     QGraphicsTextItem *textoTiempo;
+    QGraphicsTextItem *textoDificultad;
     QGraphicsTextItem *textoMensajeCentral;
+
+    // Sistema de Audio: 2 ambientes por nivel + 2 efectos de evento
+    QSoundEffect *sonidoCancha;
+    QSoundEffect *sonidoLluvia;
+    QSoundEffect *sonidoPatear;
+    QSoundEffect *sonidoGol;
 
     QTimer *timerJuego;
     QTimer *timerReloj;
@@ -58,12 +66,16 @@ private:
     int golesNacional;
     int golesRival;
     int segundosRestantes;
+    int dificultadActual; // 1 = Amateur, 2 = Profesional, 3 = Leyenda
     bool juegoPausado;
 
     float ultimaDirX;
     float ultimaDirY;
 
+    void inicializarAudio();
+    void actualizarAmbienteSonoro(int numeroNivel);
     void iniciarNivel(int numero);
+    void aplicarDificultadTactica(int nivelDificultad);
     void configurarEquipoNacional(int numeroNivel);
     void cambiarJugadorControlado(jugador *nuevoJugador);
     void limpiarRivales();

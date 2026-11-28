@@ -1,4 +1,5 @@
 #include "nivel.h"
+#include <stdexcept>
 
 nivel::nivel(QObject *parent) : QObject(parent) {
     cargarNivel(1);
@@ -7,34 +8,31 @@ nivel::nivel(QObject *parent) : QObject(parent) {
 void nivel::cargarNivel(int num) {
     numeroNivel = num;
 
-    if (numeroNivel == 1) {
-        // Nivel 1: 3 jugadores nuestros, 1 defensa rival y 1 portero lentos
-        nombreFase = "NIVEL 1: CUARTOS DE FINAL (3-1)";
-        rivalNombre = "ROSARIO";
+    if (num == 1) {
+        nombreFase = "NIVEL 1: CUARTOS (VS ROSARIO)";
+        rivalNombre = "ROS";
+        rutaFondo = ":/spritesJuego/cancha.jpeg";
         golesObjetivo = 3;
-        tiempoLimite = 45;
+        tiempoLimite = 90;
         cantidadDefensores = 1;
-        multiplicadorVelocidadRival = 1.0f;
+        multiplicadorVelocidad = 1.0f;
+    } else if (num == 2) {
+        nombreFase = "NIVEL 2: SEMIFINAL (VS SAO PAULO)";
+        rivalNombre = "SAO";
         rutaFondo = ":/spritesJuego/cancha.jpeg";
-    }
-    else if (numeroNivel == 2) {
-        // Nivel 2: 2 jugadores nuestros, 2 defensas rivales y 1 portero moderados
-        nombreFase = "NIVEL 2: SEMIFINAL (2-1)";
-        rivalNombre = "SAO PAULO";
         golesObjetivo = 2;
-        tiempoLimite = 50;
+        tiempoLimite = 75;
         cantidadDefensores = 2;
-        multiplicadorVelocidadRival = 1.45f;
-        rutaFondo = ":/spritesJuego/cancha.jpeg";
-    }
-    else {
-        // Nivel 3: 1 jugador nuestro solo, 2 defensas rivales y 1 portero veloces
-        nombreFase = "NIVEL 3: GRAN FINAL (1-0)";
-        rivalNombre = "IND. VALLE";
+        multiplicadorVelocidad = 1.25f;
+    } else if (num == 3) {
+        nombreFase = "NIVEL 3: GRAN FINAL (VS IDV)";
+        rivalNombre = "IDV";
+        rutaFondo = ":/spritesJuego/fondo_nivel3.jpg";
         golesObjetivo = 1;
         tiempoLimite = 60;
         cantidadDefensores = 2;
-        multiplicadorVelocidadRival = 2.3f;
-        rutaFondo = ":/spritesJuego/fondo_nivel1.jpeg";
+        multiplicadorVelocidad = 1.55f;
+    } else {
+        throw std::invalid_argument("Numero de nivel invalido: solo se permiten niveles 1, 2 o 3.");
     }
 }

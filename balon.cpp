@@ -1,81 +1,137 @@
 #include "balon.h"
-#include <QPainter>
 #include <QPixmap>
+#include <QPainter>
+#include <QBrush>
+#include <QPen>
 #include <cmath>
 
 balon::balon(QGraphicsItem *parent) : QObject(), QGraphicsPixmapItem(parent) {
-    posX = 400;
-    posY = 300;
+    posX = 400.0f;
+    posY = 300.0f;
+    posZ = 0.0f;
     velX = 0.0f;
     velY = 0.0f;
-    friccion = 0.96f; // Desaceleración progresiva en el césped
+    velZ = 0.0f;
 
-    // Dibujar un balón de 18x18 px con fondo 100% transparente
-    QPixmap pixmap(18, 18);
-    pixmap.fill(Qt::transparent);
+    minX = 42.0f;
+    maxX = 742.0f;
+    minY = 35.0f;
+    maxY = 550.0f;
+    arcoYMin = 235.0f;
+    arcoYMax = 365.0f;
 
-    QPainter painter(&pixmap);
+    coeficienteFriccion = 0.96f;
+    gravedad = 0.45f;
+    vientoActivo = false;
+    amplitudViento = 0.25f;
+    tiempoVuelo = 0.0f;
+
+    QPixmap pix(16, 16);
+    pix.fill(Qt::transparent);
+    QPainter painter(&pix);
     painter.setRenderHint(QPainter::Antialiasing);
-    painter.setBrush(Qt::white);
-    painter.setPen(QPen(Qt::black, 1.5));
-    painter.drawEllipse(1, 1, 16, 16);
-
-    // Pentágono central clásico
-    painter.setBrush(Qt::black);
-    painter.drawEllipse(6, 6, 6, 6);
+    painter.setBrush(QBrush(Qt::white));
+    painter.setPen(QPen(Qt::black, 2));
+    painter.drawEllipse(1, 1, 14, 14);
+    painter.setBrush(QBrush(Qt::black));
+    painter.drawEllipse(5, 5, 6, 6);
     painter.end();
 
-    setPixmap(pixmap);
+    setPixmap(pix);
+    setTransformOriginPoint(8, 8);
     setPos(posX, posY);
 
-    // Timer interno para simular movimiento continuo a ~60 FPS
     timerFisica = new QTimer(this);
     connect(timerFisica, &QTimer::timeout, this, &balon::actualizarFisica);
-    timerFisica->start(16);
+    timerFisica->start(20);
 }
 
-void balon::patear(float fuerzaX, float fuerzaY) {
-    velX = fuerzaX;
-    velY = fuerzaY;
+void balon::configurarLimitesCampo(float xMin, float xMax, float yMin, float yMax, float golYMin, float golYMax) {
+    minX = xMin;
+    maxX = xMax;
+    minY = yMin;
+    maxY = yMax;
+    arcoYMin = golYMin;
+    arcoYMax = golYMax;
+}
+
+void balon::configurarViento(bool activo, float amplitud) {
+    vientoActivo = activo;
+    amplitudViento = amplitud;
+}
+
+void balon::patear(float vx, float vy, float vz) {
+    velX = vx;
+    velY = vy;
+    if (vz > 0.0f) {
+        velZ = vz;
+    }
+    tiempoVuelo = 0.0f;
 }
 
 void balon::reiniciarPosicion(float x, float y) {
     posX = x;
     posY = y;
-    velX = 0;
-    velY = 0;
+    posZ = 0.0f;
+    velX = 0.0f;
+    velY = 0.0f;
+    velZ = 0.0f;
+    setScale(1.0f);
     setPos(posX, posY);
 }
 
 void balon::actualizarFisica() {
-    if (std::abs(velX) < 0.05f && std::abs(velY) < 0.05f) {
-        velX = 0;
-        velY = 0;
+    if (posZ > 0.0f || velZ != 0.0f) {
+        posZ += velZ;
+        velZ -= gravedad;
+
+        if (posZ <= 0.0f) {
+            posZ = 0.0f;
+            if (std::abs(velZ) > 1.8f) {
+                velZ = -velZ * 0.55f;
+            } else {
+                velZ = 0.0f;
+            }
+        }
+        setScale(1.0f + (posZ * 0.015f));
+    } else {
+        setScale(1.0f);
+    }
+
+    if (std::abs(velX) < 0.05f && std::abs(velY) < 0.05f && posZ == 0.0f) {
+        velX = 0.0f;
+        velY = 0.0f;
         return;
+    }
+
+    if (vientoActivo && (std::abs(velX) > 0.5f || std::abs(velY) > 0.5f)) {
+        tiempoVuelo += 0.25f;
+        velY += amplitudViento * std::sin(tiempoVuelo);
     }
 
     posX += velX;
     posY += velY;
 
-    // Aplicar fricción del césped
-    velX *= friccion;
-    velY *= friccion;
+    float friccionActual = (posZ > 2.0f) ? 0.985f : coeficienteFriccion;
+    velX *= friccionActual;
+    velY *= friccionActual;
 
-    // Rebotes en los límites internos de la cancha (800x600)
-    if (posX <= 35) {
-        posX = 35;
-        velX = -velX * 0.8f;
-    } else if (posX >= 745) {
-        posX = 745;
-        velX = -velX * 0.8f;
+    // Rebotes en líneas laterales del césped
+    if (posY <= minY) {
+        posY = minY;
+        velY = -velY * 0.8f;
+    } else if (posY >= maxY) {
+        posY = maxY;
+        velY = -velY * 0.8f;
     }
 
-    if (posY <= 25) {
-        posY = 25;
-        velY = -velY * 0.8f;
-    } else if (posY >= 555) {
-        posY = 555;
-        velY = -velY * 0.8f;
+    // Rebotes en líneas de fondo (fuera del área de portería)
+    if (posX <= minX && (posY < arcoYMin || posY > arcoYMax)) {
+        posX = minX;
+        velX = -velX * 0.8f;
+    } else if (posX >= maxX && (posY < arcoYMin || posY > arcoYMax)) {
+        posX = maxX;
+        velX = -velX * 0.8f;
     }
 
     setPos(posX, posY);

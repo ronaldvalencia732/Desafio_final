@@ -5,30 +5,48 @@
 #include <QBrush>
 #include <QRandomGenerator>
 #include <cmath>
+#include <stdexcept>
 
 jugador::jugador(QString nombreJugador, float startX, float startY, QGraphicsItem *parent)
-    : QGraphicsPixmapItem(parent), nombre(nombreJugador) {
+    : QGraphicsPixmapItem(parent), EntidadJuego(startX, startY, 2.4f), nombre(nombreJugador) {
 
-    posicionX = startX;
-    posicionY = startY;
-    velocidad = 2.4f; // Velocidad moderada para equilibrar el juego y fomentar los pases
     caracteristicaActiva = "Normal";
     resistencia = 100.0f;
     currentFrame = 0;
+
+    // Límites por defecto (Niveles 1 y 2)
+    minX = 35.0f;
+    maxX = 715.0f;
+    minY = 20.0f;
+    maxY = 525.0f;
 
     autoVelX = 0.7f;
     autoVelY = 0.5f;
     contadorCambioDir = 0;
 
-    // Aro amarillo debajo de los pies para identificar al jugador controlado
     indicadorActivo = new QGraphicsEllipseItem(10, 42, 34, 12, this);
     indicadorActivo->setPen(QPen(Qt::yellow, 2));
     indicadorActivo->setBrush(QBrush(QColor(255, 255, 0, 70)));
     indicadorActivo->setVisible(false);
 
-    spriteSheet.load(":/spritesJuego/jugador_verdolaga.jpeg");
+    if (!spriteSheet.load(":/spritesJuego/jugador_verdolaga.jpeg")) {
+        throw std::runtime_error("Excepcion de recurso: No se pudo cargar jugador_verdolaga.jpeg");
+    }
+
     recortarSprite(0, 0);
-    setPos(posicionX, posicionY);
+    setPos(posX, posY);
+}
+
+void jugador::setLimitesCancha(float xMin, float xMax, float yMin, float yMax) {
+    minX = xMin;
+    maxX = xMax;
+    minY = yMin;
+    maxY = yMax;
+}
+
+void jugador::actualizar(float factorExterno) {
+    Q_UNUSED(factorExterno);
+    moverAutonomo();
 }
 
 void jugador::setControlado(bool activo) {
@@ -39,9 +57,9 @@ void jugador::setControlado(bool activo) {
 }
 
 void jugador::setPosicion(float x, float y) {
-    posicionX = x;
-    posicionY = y;
-    setPos(posicionX, posicionY);
+    posX = x;
+    posY = y;
+    setPos(posX, posY);
 }
 
 void jugador::recortarSprite(int row, int col) {
@@ -65,27 +83,25 @@ void jugador::recortarSprite(int row, int col) {
     }
 
     QPixmap transparente = QPixmap::fromImage(img);
-    setPixmap(transparente.scaled(55, 55, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    setPixmap(transparente.scaled(52, 52, Qt::KeepAspectRatio, Qt::SmoothTransformation));
 }
 
 void jugador::mover(float dx, float dy) {
-    // Normalizar movimiento diagonal para que no corra más rápido en diagonal
     float magnitud = std::sqrt(dx * dx + dy * dy);
     if (magnitud > 0.0f) {
         dx /= magnitud;
         dy /= magnitud;
     }
 
-    posicionX += dx * velocidad;
-    posicionY += dy * velocidad;
+    posX += dx * velocidadBase;
+    posY += dy * velocidadBase;
 
-    // Mantener dentro de los límites de la cancha
-    if (posicionX < 35) posicionX = 35;
-    if (posicionX > 715) posicionX = 715;
-    if (posicionY < 20) posicionY = 20;
-    if (posicionY > 525) posicionY = 525;
+    if (posX < minX) posX = minX;
+    if (posX > maxX) posX = maxX;
+    if (posY < minY) posY = minY;
+    if (posY > maxY) posY = maxY;
 
-    setPos(posicionX, posicionY);
+    setPos(posX, posY);
 
     if (dx != 0.0f || dy != 0.0f) {
         currentFrame = (currentFrame + 1) % 6;
@@ -97,24 +113,28 @@ void jugador::mover(float dx, float dy) {
 
 void jugador::moverAutonomo() {
     contadorCambioDir++;
-    if (contadorCambioDir > 75) { // Cambia suavemente de rumbo cada ~1.5 segundos
+    if (contadorCambioDir > 75) {
         contadorCambioDir = 0;
-        int rx = QRandomGenerator::global()->bounded(-1, 2); // -1, 0 o 1
+        int rx = QRandomGenerator::global()->bounded(-1, 2);
         int ry = QRandomGenerator::global()->bounded(-1, 2);
         autoVelX = rx * 0.7f;
         autoVelY = ry * 0.7f;
     }
 
-    posicionX += autoVelX;
-    posicionY += autoVelY;
+    posX += autoVelX;
+    posY += autoVelY;
 
-    // Mantener a los compañeros desplegados en campo rival/medio sin salirse
-    if (posicionX < 180) { posicionX = 180; autoVelX = std::abs(autoVelX); }
-    if (posicionX > 660) { posicionX = 660; autoVelX = -std::abs(autoVelX); }
-    if (posicionY < 50)  { posicionY = 50;  autoVelY = std::abs(autoVelY); }
-    if (posicionY > 500) { posicionY = 500; autoVelY = -std::abs(autoVelY); }
+    float limiteAutoXMin = minX + 120.0f;
+    float limiteAutoXMax = maxX - 50.0f;
+    float limiteAutoYMin = minY + 15.0f;
+    float limiteAutoYMax = maxY - 15.0f;
 
-    setPos(posicionX, posicionY);
+    if (posX < limiteAutoXMin) { posX = limiteAutoXMin; autoVelX = std::abs(autoVelX); }
+    if (posX > limiteAutoXMax) { posX = limiteAutoXMax; autoVelX = -std::abs(autoVelX); }
+    if (posY < limiteAutoYMin) { posY = limiteAutoYMin; autoVelY = std::abs(autoVelY); }
+    if (posY > limiteAutoYMax) { posY = limiteAutoYMax; autoVelY = -std::abs(autoVelY); }
+
+    setPos(posX, posY);
 
     if (autoVelX != 0.0f || autoVelY != 0.0f) {
         currentFrame = (currentFrame + 1) % 6;
@@ -127,7 +147,7 @@ void jugador::moverAutonomo() {
 void jugador::activarHabilidadEspecial(QString habilidad) {
     caracteristicaActiva = habilidad;
     if (habilidad == "Veloz") {
-        velocidad = 3.6f; // Incremento moderado al activar modo Veloz
+        velocidadBase = 3.6f;
         recortarSprite(4, 0);
     } else if (habilidad == "Arriesgado") {
         recortarSprite(3, 0);

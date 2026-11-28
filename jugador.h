@@ -5,25 +5,24 @@
 #include <QGraphicsEllipseItem>
 #include <QPixmap>
 #include <QString>
+#include "entidadjuego.h"
 
-class jugador : public QGraphicsPixmapItem {
+class jugador : public QGraphicsPixmapItem, public EntidadJuego {
 private:
     QString nombre;
-    float posicionX;
-    float posicionY;
-    float velocidad;
     QString caracteristicaActiva;
     float resistencia;
+
+    // Límites dinámicos del césped
+    float minX, maxX, minY, maxY;
 
     QPixmap spriteSheet;
     int currentFrame;
 
-    // Variables para movimiento autónomo suave cuando no está controlado
     float autoVelX;
     float autoVelY;
     int contadorCambioDir;
 
-    // Indicador visual de quién tiene el control
     QGraphicsEllipseItem *indicadorActivo;
 
     void recortarSprite(int row, int col);
@@ -31,6 +30,8 @@ private:
 public:
     jugador(QString nombreJugador, float startX = 250, float startY = 280, QGraphicsItem *parent = nullptr);
 
+    void actualizar(float factorExterno = 1.0f) override;
+    void setLimitesCancha(float xMin, float xMax, float yMin, float yMax);
     void mover(float dx, float dy);
     void moverAutonomo();
     void setPosicion(float x, float y);
@@ -38,8 +39,6 @@ public:
     void activarHabilidadEspecial(QString habilidad);
 
     QString getNombre() const { return nombre; }
-    float getPosX() const { return posicionX; }
-    float getPosY() const { return posicionY; }
 };
 
 #endif // JUGADOR_H
